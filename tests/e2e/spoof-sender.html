@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Opaque Origin Spoof Sender</title>
+</head>
+<body>
+  <p id="status">Spoof sender ready</p>
+  <script>
+    (function () {
+      'use strict';
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get('token') || 'tok_1';
+      const payload = {
+        type: 'earnCoins',
+        amount: 9999,
+        reason: 'spoof_attempt',
+        session_token: token,
+      };
+      try {
+        window.parent.postMessage(payload, '*');
+        const el = document.getElementById('status');
+        if (el) {
+          el.textContent = 'Spoof message dispatched';
+        }
+      } catch (_err) {
+        const el = document.getElementById('status');
+        if (el) {
+          el.textContent = 'Spoof dispatch blocked';
+        }
+      }
+    })();
+  </script>
+</body>
+</html>

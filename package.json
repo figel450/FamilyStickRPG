@@ -1,0 +1,20 @@
+{
+  "name": "family-stick-rpg",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Family Stick RPG — Treehouse Legends (pure TypeScript engine, Canvas2D, procedural Web Audio, cosmetics-only Shani Coins)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && tsc -p tsconfig.engine.json --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.engine.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.11",
+    "vitest": "^2.1.8"
+  }
+}

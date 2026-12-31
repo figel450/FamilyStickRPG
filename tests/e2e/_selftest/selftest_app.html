@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Harness Self-Test Fixture</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    #banner {
+      padding: 8px 12px;
+      border: 2px solid #f59e0b;
+      background: #451a03;
+      color: #fef3c7;
+      font-weight: 700;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    #probe-canvas {
+      display: block;
+      width: 320px;
+      height: 180px;
+      border: 1px solid #475569;
+      background: #1e293b;
+    }
+  </style>
+</head>
+<body>
+  <div id="banner">HARNESS SELF-TEST FIXTURE — NOT FAMILY STICK RPG</div>
+  <canvas id="probe-canvas" width="320" height="180"></canvas>
+  <p id="msg-count">Received: 0</p>
+  <button id="btn-eval-csp" type="button">Test Eval CSP</button>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const canvas = document.getElementById('probe-canvas');
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.fillStyle = '#0ea5e9';
+          ctx.fillRect(0, 0, 320, 180);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(24, 24, 100, 100);
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(220, 90, 48, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      const received = [];
+      const countEl = document.getElementById('msg-count');
+
+      window.addEventListener('message', (event) => {
+        if (event.origin !== window.location.origin || event.source !== window.parent) {
+          return;
+        }
+        received.push(event.data);
+        if (countEl) {
+          countEl.textContent = 'Received: ' + received.length;
+        }
+      });
+
+      window.__SELFTEST__ = {
+        send(msg) {
+          window.parent.postMessage(msg, window.location.origin);
+        },
+        getReceived() {
+          return JSON.parse(JSON.stringify(received));
+        },
+        clearReceived() {
+          received.length = 0;
+          if (countEl) countEl.textContent = 'Received: 0';
+        },
+        triggerExternalScriptCsp() {
+          return new Promise((resolve) => {
+            const s = document.createElement('script');
+            s.src = 'https://example.invalid/bad.js';
+            const done = () => setTimeout(() => resolve({ appended: true }), 120);
+            s.addEventListener('error', done);
+            s.addEventListener('load', done);
+            document.head.appendChild(s);
+          });
+        },
+        triggerEvalCsp() {
+          try {
+            const fn = new Function('return 1 + 1');
+            return { blocked: false, value: fn() };
+          } catch (err) {
+            return { blocked: true, name: String(err && err.name), message: String(err && err.message) };
+          }
+        },
+      };
+
+      const evalBtn = document.getElementById('btn-eval-csp');
+      if (evalBtn) {
+        evalBtn.addEventListener('click', () => {
+          window.__EVAL_CSP_RESULT__ = window.__SELFTEST__.triggerEvalCsp();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

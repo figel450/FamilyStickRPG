@@ -1,0 +1,18 @@
+{
+  "id": "family-stick-rpg",
+  "title": "Family Stick RPG: Treehouse Legends",
+  "description": "Completely remade Stick RPG Deluxe across 4 districts, 29 zones, 5 story acts, 12 minigames, turn-based Evil Hamburger boss battles, Bambu 3D printing, BurgerPallooza ratings, and 48 strictly cosmetics-only Shani Coins rewards (gameplayEffect: null).",
+  "thumbnail": "🕹️",
+  "logo_url": "/games/assets/previews/family-stick-rpg-preview.svg",
+  "screenshot_urls": [
+    "/games/assets/previews/family-stick-rpg-preview.svg"
+  ],
+  "url": "/public/games/family-stick-rpg/index.html",
+  "badge": "NEW • STICK RPG",
+  "controls": {
+    "keyboard": true,
+    "touch": true,
+    "gamepad": false
+  },
+  "category_tier": "official"
+}

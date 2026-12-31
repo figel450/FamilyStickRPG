@@ -1,0 +1,1339 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mock Shenanigans Host — Family Stick RPG E2E</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bar-bg: #0f172a;
+      --bar-border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --badge-bg: #1e293b;
+      --accent: #38bdf8;
+      --danger: #dc2626;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #020617;
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    body.chrome-minimal #host-toolbar,
+    body.chrome-minimal #transcript-drawer,
+    body.chrome-minimal #toast-area {
+      display: none !important;
+    }
+    #host-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 8px;
+      background: var(--bar-bg);
+      border-bottom: 1px solid var(--bar-border);
+      overflow: hidden;
+      white-space: nowrap;
+      font-size: 11px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--badge-bg);
+      border: 1px solid var(--bar-border);
+      color: var(--text);
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .badge-ok { border-color: var(--ok); color: #86efac; }
+    .badge-warn { border-color: var(--warn); color: #fde68a; }
+    .badge-danger { border-color: var(--danger); color: #fca5a5; background: #450a0a; }
+    .toolbar-spacer { flex: 1 1 auto; min-width: 4px; }
+    .host-btn {
+      appearance: none;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: var(--text);
+      border-radius: 4px;
+      padding: 2px 7px;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .host-btn:hover { background: #334155; }
+    #fatal-banner {
+      display: none;
+      padding: 6px 10px;
+      background: #7f1d1d;
+      color: #fee2e2;
+      font-weight: 700;
+      font-size: 12px;
+      border-bottom: 2px solid #ef4444;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #fatal-banner.visible { display: block; }
+    #frame-wrap {
+      position: relative;
+      width: 100%;
+      height: calc(100vh - 36px);
+      overflow: hidden;
+    }
+    body.chrome-minimal #frame-wrap {
+      height: 100vh;
+    }
+    #game-frame {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #020617;
+    }
+    #toast-area {
+      position: fixed;
+      top: 42px;
+      right: 10px;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      pointer-events: none;
+    }
+    .toast {
+      padding: 4px 8px;
+      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      font-size: 11px;
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #transcript-drawer {
+      display: none;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 40vh;
+      background: rgba(2, 6, 23, 0.96);
+      border-top: 2px solid var(--bar-border);
+      z-index: 50;
+      flex-direction: column;
+    }
+    #transcript-drawer.open { display: flex; }
+    #transcript-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 10px;
+      font-size: 11px;
+      border-bottom: 1px solid var(--bar-border);
+      color: var(--muted);
+    }
+    #transcript-json {
+      margin: 0;
+      padding: 8px 10px;
+      overflow: auto;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 11px;
+      line-height: 1.35;
+      color: #cbd5e1;
+      flex: 1 1 auto;
+    }
+    @media (max-width: 520px) {
+      .hide-narrow { display: none; }
+      .badge { max-width: 96px; padding: 2px 4px; font-size: 10px; }
+      .host-btn { padding: 2px 5px; font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <header id="host-toolbar" role="region" aria-label="Mock Shenanigans Host Controls">
+    <span id="coin-badge" class="badge badge-ok">SC: 100</span>
+    <span id="token-badge" class="badge hide-narrow">tok_1</span>
+    <span id="overlay-badge" class="badge hide-narrow">VOICE: FULL</span>
+    <span id="subpath-badge" class="badge hide-narrow">#/arcade/family-stick-rpg/</span>
+    <span id="violation-badge" class="badge">V: 0</span>
+    <span class="toolbar-spacer"></span>
+    <button id="btn-toggle-audio" class="host-btn" type="button">Audio</button>
+    <button id="btn-inject-revive" class="host-btn hide-narrow" type="button">Powerup</button>
+    <button id="btn-spoof-check" class="host-btn hide-narrow" type="button">Spoof</button>
+    <button id="btn-reset" class="host-btn hide-narrow" type="button">Reset</button>
+    <button id="btn-transcript" class="host-btn" type="button">Log</button>
+  </header>
+
+  <div id="fatal-banner" role="alert"></div>
+
+  <main id="frame-wrap">
+    <iframe
+      id="game-frame"
+      title="Family Stick RPG Mock Host Frame"
+      sandbox="allow-scripts allow-same-origin"
+      allow="autoplay"
+    ></iframe>
+  </main>
+
+  <div id="toast-area" aria-live="polite"></div>
+
+  <section id="transcript-drawer" aria-label="Host Message Transcript">
+    <div id="transcript-header">
+      <span id="transcript-summary">Messages: 0 in / 0 out / 0 rejected</span>
+      <button id="btn-transcript-close" class="host-btn" type="button">Close</button>
+    </div>
+    <pre id="transcript-json"></pre>
+  </section>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const MAX_LOG_ENTRIES = 2000;
+      const MAX_STR_LEN = 500;
+      const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
+      const VALID_ITEM_ID_RE = /^cosmetic_[a-zA-Z0-9_-]+$/;
+      const BANNED_ITEM_TOKEN_RE = /(?:reviv(?:e|er)|power[_-]?up|second[_-]?chance|extra[_-]?li[vf]e|boost|double[_-]?xp|(?:x\d+|\d+x)[_-]?xp|(?:^|[_-])(?:xp|hp|buff|perk)\d*(?:[_-]|$))/i;
+      function isBannedItemId(itemId) {
+        if (typeof itemId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(itemId)) return true;
+        const normalized = itemId.replace(/([a-z0-9])([A-Z])/g, '$1_$2');
+        return BANNED_ITEM_TOKEN_RE.test(normalized);
+      }
+      function hasNonNullGameplayEffect(obj, depth, seen) {
+        if (!obj || typeof obj !== 'object') return false;
+        const d = typeof depth === 'number' ? depth : 0;
+        if (d > 6) return true;
+        const visited = seen || new WeakSet();
+        if (visited.has(obj)) return false;
+        visited.add(obj);
+        const tag = Object.prototype.toString.call(obj);
+        if ((obj instanceof Map || tag === '[object Map]') && typeof obj.entries === 'function') {
+          try {
+            for (const [mk, mv] of Map.prototype.entries.call(obj)) {
+              if (typeof mk === 'string') {
+                const normMk = mk.toLowerCase().replace(/[^a-z0-9]/g, '');
+                if (normMk === 'gameplayeffect') {
+                  if (mv !== null) return true;
+                  continue;
+                }
+              } else if (mk && typeof mk === 'object') {
+                if (hasNonNullGameplayEffect(mk, d + 1, visited)) return true;
+              }
+              if (mv && typeof mv === 'object') {
+                if (hasNonNullGameplayEffect(mv, d + 1, visited)) return true;
+              }
+            }
+          } catch (_e) {
+            // Non-native Map internal slot; continue checking own properties.
+          }
+        } else if ((obj instanceof Set || tag === '[object Set]') && typeof obj.values === 'function') {
+          try {
+            for (const sv of Set.prototype.values.call(obj)) {
+              if (sv && typeof sv === 'object') {
+                if (hasNonNullGameplayEffect(sv, d + 1, visited)) return true;
+              }
+            }
+          } catch (_e) {
+            // Non-native Set internal slot; continue checking own properties.
+          }
+        }
+        const keys = Object.getOwnPropertyNames(obj);
+        for (let i = 0; i < keys.length; i += 1) {
+          const k = keys[i];
+          const normKey = k.toLowerCase().replace(/[^a-z0-9]/g, '');
+          const desc = Object.getOwnPropertyDescriptor(obj, k);
+          if (!desc) continue;
+          const val = Object.prototype.hasOwnProperty.call(desc, 'value') ? desc.value : obj[k];
+          if (normKey === 'gameplayeffect') {
+            if (val !== null) return true;
+          } else if (val && typeof val === 'object') {
+            if (hasNonNullGameplayEffect(val, d + 1, visited)) return true;
+          }
+        }
+        return false;
+      }
+      const SCHEME_PREFIX_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+      const OVERLAY_MENU_TYPES = new Set(['menuOpen', 'inMenu', 'shopOpen']);
+      const OVERLAY_PLAY_TYPES = new Set(['gameStart', 'gamePlaying', 'gameResume', 'menuClosed']);
+      const SCORE_TYPES = new Set(['SUBMIT_SCORE', 'gameScore', 'GAME_OVER', 'shareScore']);
+      const NOTIFY_TYPES = new Set(['SHENANIGANS_SEND_NOTIFICATION', 'sendGameNotification']);
+      const CONTEXT_TYPES = new Set(['SHENANIGANS_SDK_INIT', 'SHENANIGANS_GET_CONTEXT']);
+      const EARN_TYPES = new Set(['earnCoins', 'COIN_DROP']);
+
+      const params = new URLSearchParams(window.location.search);
+
+      function parseNonNegInt(raw, fallback) {
+        if (raw === null || raw === '') return fallback;
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n < 0 || n > Number.MAX_SAFE_INTEGER) return fallback;
+        return Math.floor(n);
+      }
+
+      const rawUser = params.get('user') || 'test_sibling';
+      const safeUser = /^[a-zA-Z0-9_-]{1,32}$/.test(rawUser) ? rawUser : 'test_sibling';
+      const rawTier = params.get('tier') === 'quarantined' ? 'quarantined' : 'official';
+      const rawChrome = params.get('chrome') === 'minimal' ? 'minimal' : 'bar';
+      const rawSeed = params.get('seed') || '';
+      const validSeed = /^\d{1,10}$/.test(rawSeed) ? rawSeed : '';
+      const debugFlag = params.get('debug') === '1';
+
+      const config = {
+        game: params.get('game') || '/index.html',
+        initialCoins: parseNonNegInt(params.get('coins'), 100),
+        username: safeUser,
+        tier: rawTier,
+        seed: validSeed,
+        debug: debugFlag,
+        perCallCap: parseNonNegInt(params.get('perCallCap'), 100),
+        dailyCap: parseNonNegInt(params.get('dailyCap'), 200),
+        strictCaps: params.get('strictCaps') === '1',
+        chrome: rawChrome,
+      };
+
+      if (config.chrome === 'minimal') {
+        document.body.classList.add('chrome-minimal');
+      }
+
+      const usedTokens = new Set();
+      const earnIdempotencySet = new Set();
+      const spendIdempotencyCache = new Map();
+      const waiters = [];
+      let notifSeq = 0;
+      let failNextSpendError = null;
+
+      function freshViolations() {
+        return {
+          playerDiedCount: 0,
+          nonCosmeticSpendCount: 0,
+          staleTokenCount: 0,
+          invalidAmountCount: 0,
+          invalidScoreCount: 0,
+          rejectedCrossOriginCount: 0,
+          piiDetectedCount: 0,
+          badGameUrlCount: 0,
+          events: [],
+        };
+      }
+
+      const state = {
+        ready: false,
+        balance: config.initialCoins,
+        earnedToday: 0,
+        tokenSeq: 1,
+        currentToken: 'tok_1',
+        overlayState: 'menu',
+        subPath: '',
+        audioMuted: false,
+        ownedItems: [],
+        scores: [],
+        notifications: [],
+        spectateMeta: [],
+        overlayHistory: [],
+        trapsInjected: [],
+        warnings: [],
+        incoming: [],
+        outgoing: [],
+        rejected: [],
+        violations: freshViolations(),
+      };
+
+      function pushBounded(arr, item) {
+        if (arr.length >= MAX_LOG_ENTRIES) {
+          arr.shift();
+        }
+        arr.push(item);
+      }
+
+      function redactString(str, trackPii) {
+        let out = String(str);
+        if (out.startsWith('data:image/')) {
+          return '[DATA_URL len=' + out.length + ']';
+        }
+        EMAIL_RE.lastIndex = 0;
+        if (EMAIL_RE.test(out)) {
+          if (trackPii) {
+            state.violations.piiDetectedCount += 1;
+          }
+          EMAIL_RE.lastIndex = 0;
+          out = out.replace(EMAIL_RE, '[REDACTED_EMAIL]');
+        }
+        if (out.length > MAX_STR_LEN) {
+          out = out.slice(0, MAX_STR_LEN) + '...[truncated len=' + out.length + ']';
+        }
+        return out;
+      }
+
+      function sanitizeForTranscript(value, depth, trackPii) {
+        const d = typeof depth === 'number' ? depth : 0;
+        if (value === null) return null;
+        if (value === undefined) return '__undefined__';
+        if (typeof value === 'boolean') return value;
+        if (typeof value === 'number') {
+          if (Number.isNaN(value)) return '__NaN__';
+          if (!Number.isFinite(value)) return value > 0 ? '__Infinity__' : '__NegInfinity__';
+          return value;
+        }
+        if (typeof value === 'string') return redactString(value, Boolean(trackPii));
+        if (d >= 4) return '[MAX_DEPTH]';
+        if (Array.isArray(value)) {
+          return value.slice(0, 64).map((item) => sanitizeForTranscript(item, d + 1, trackPii));
+        }
+        if (typeof value === 'object') {
+          const out = {};
+          const keys = Object.keys(value).slice(0, 64);
+          for (const k of keys) {
+            if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+            const safeKey = redactString(k, Boolean(trackPii));
+            out[safeKey] = sanitizeForTranscript(value[k], d + 1, trackPii);
+          }
+          return out;
+        }
+        return String(value);
+      }
+
+      function recordViolation(kind, details) {
+        pushBounded(state.violations.events, {
+          kind,
+          ts: Date.now(),
+          details: sanitizeForTranscript(details, 0, false),
+        });
+      }
+
+      function pushWarning(code, details) {
+        pushBounded(state.warnings, {
+          code,
+          ts: Date.now(),
+          details: sanitizeForTranscript(details, 0, false),
+        });
+      }
+
+      function totalViolations() {
+        const v = state.violations;
+        return (
+          v.playerDiedCount +
+          v.nonCosmeticSpendCount +
+          v.staleTokenCount +
+          v.invalidAmountCount +
+          v.invalidScoreCount +
+          v.rejectedCrossOriginCount +
+          v.piiDetectedCount +
+          v.badGameUrlCount
+        );
+      }
+
+      function showToast(text) {
+        const area = document.getElementById('toast-area');
+        if (!area) return;
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.textContent = redactString(text, false);
+        area.appendChild(el);
+        while (area.childNodes.length > 4) {
+          area.removeChild(area.firstChild);
+        }
+        window.setTimeout(() => {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        }, 3000);
+      }
+
+      function updateUI() {
+        const coinBadge = document.getElementById('coin-badge');
+        if (coinBadge) {
+          coinBadge.textContent = 'SC: ' + (config.tier === 'quarantined' ? 0 : state.balance);
+        }
+        const tokenBadge = document.getElementById('token-badge');
+        if (tokenBadge) {
+          tokenBadge.textContent = config.tier === 'quarantined' ? 'anon' : state.currentToken;
+        }
+        const overlayBadge = document.getElementById('overlay-badge');
+        if (overlayBadge) {
+          overlayBadge.textContent = state.overlayState === 'playing' ? 'VOICE: COMPACT' : 'VOICE: FULL';
+        }
+        const subpathBadge = document.getElementById('subpath-badge');
+        if (subpathBadge) {
+          subpathBadge.textContent = '#/arcade/family-stick-rpg/' + redactString(state.subPath, false);
+        }
+        const violationBadge = document.getElementById('violation-badge');
+        if (violationBadge) {
+          const count = totalViolations();
+          violationBadge.textContent = 'V: ' + count;
+          violationBadge.className = count > 0 ? 'badge badge-danger' : 'badge';
+        }
+        const fatalBanner = document.getElementById('fatal-banner');
+        if (fatalBanner) {
+          const fatalParts = [];
+          if (state.violations.playerDiedCount > 0) {
+            fatalParts.push(
+              'FATAL: playerDied emitted (count=' +
+                state.violations.playerDiedCount +
+                ') — 50 SC revive trap BLOCKED'
+            );
+          }
+          if (state.violations.nonCosmeticSpendCount > 0) {
+            fatalParts.push(
+              'FATAL: non-cosmetic spendCoins blocked (count=' +
+                state.violations.nonCosmeticSpendCount +
+                ')'
+            );
+          }
+          if (fatalParts.length > 0) {
+            fatalBanner.textContent = fatalParts.join(' | ');
+            fatalBanner.classList.add('visible');
+          } else {
+            fatalBanner.textContent = '';
+            fatalBanner.classList.remove('visible');
+          }
+        }
+        const drawer = document.getElementById('transcript-drawer');
+        if (drawer && drawer.classList.contains('open')) {
+          renderTranscriptDrawer();
+        }
+      }
+
+      function renderTranscriptDrawer() {
+        const summary = document.getElementById('transcript-summary');
+        const pre = document.getElementById('transcript-json');
+        if (summary) {
+          summary.textContent =
+            'Messages: ' +
+            state.incoming.length +
+            ' in / ' +
+            state.outgoing.length +
+            ' out / ' +
+            state.rejected.length +
+            ' rejected';
+        }
+        if (pre) {
+          pre.textContent = JSON.stringify(getTranscript(), null, 2);
+        }
+      }
+
+      function resolveSafeGameUrl(rawGame) {
+        if (typeof rawGame !== 'string' || rawGame.length === 0) return null;
+        if (!rawGame.startsWith('/') || rawGame.startsWith('//')) return null;
+        if (rawGame.indexOf('\\') !== -1) return null;
+        if (SCHEME_PREFIX_RE.test(rawGame)) return null;
+        let decoded;
+        let decoded2;
+        try {
+          decoded = decodeURIComponent(rawGame);
+        } catch (_e) {
+          return null;
+        }
+        const lowDecoded = decoded.toLowerCase();
+        if (
+          lowDecoded.indexOf('%2e') !== -1 ||
+          lowDecoded.indexOf('%2f') !== -1 ||
+          lowDecoded.indexOf('%5c') !== -1 ||
+          lowDecoded.indexOf('%00') !== -1
+        ) {
+          return null;
+        }
+        try {
+          decoded2 = decodeURIComponent(decoded);
+        } catch (_e) {
+          return null;
+        }
+        if (decoded2 !== decoded) return null;
+        if (decoded.indexOf('\\') !== -1 || decoded.indexOf('\x00') !== -1) return null;
+        if (/[\x00-\x1f\x7f]/.test(decoded) || /[\x00-\x1f\x7f]/.test(decoded2)) return null;
+        const trimmedDec = decoded.replace(/^\/+/, '').trim();
+        const trimmedDec2 = decoded2.replace(/^\/+/, '').trim();
+        if (
+          SCHEME_PREFIX_RE.test(decoded.trim()) ||
+          SCHEME_PREFIX_RE.test(decoded2.trim()) ||
+          SCHEME_PREFIX_RE.test(trimmedDec) ||
+          SCHEME_PREFIX_RE.test(trimmedDec2)
+        ) {
+          return null;
+        }
+        const pathOnly = decoded.split('?')[0].split('#')[0];
+        if (pathOnly.indexOf(':') !== -1) return null;
+        const segments = pathOnly.split('/');
+        for (const seg of segments) {
+          if (seg === '..') return null;
+        }
+        const url = new URL(rawGame, window.location.origin);
+        if (url.origin !== window.location.origin) return null;
+        if (config.seed && !url.searchParams.has('seed')) {
+          url.searchParams.set('seed', config.seed);
+        }
+        if (config.debug && !url.searchParams.has('debug')) {
+          url.searchParams.set('debug', '1');
+        }
+        return url.toString();
+      }
+
+      function rotateToken() {
+        usedTokens.add(state.currentToken);
+        state.tokenSeq += 1;
+        state.currentToken = 'tok_' + state.tokenSeq;
+      }
+
+      function buildSessionInfo() {
+        if (config.tier === 'quarantined') {
+          return {
+            type: 'SESSION_INFO',
+            sessionToken: '',
+            user: { id: 0, username: 'anon', coins: 0 },
+          };
+        }
+        return {
+          type: 'SESSION_INFO',
+          sessionToken: state.currentToken,
+          user: {
+            id: 9001,
+            username: config.username,
+            coins: state.balance,
+          },
+        };
+      }
+
+      function validateToken(tok) {
+        if (typeof tok !== 'string' || tok.length === 0) {
+          return { ok: false, reason: 'missing_token' };
+        }
+        if (tok !== state.currentToken) {
+          if (usedTokens.has(tok)) {
+            return { ok: false, reason: 'replayed_token' };
+          }
+          return { ok: false, reason: 'unknown_or_stale_token' };
+        }
+        return { ok: true };
+      }
+
+      function postToGame(payload) {
+        const iframe = document.getElementById('game-frame');
+        if (!iframe || !iframe.contentWindow) return false;
+        iframe.contentWindow.postMessage(payload, window.location.origin);
+        pushBounded(state.outgoing, {
+          ts: Date.now(),
+          type: String((payload && payload.type) || 'unknown'),
+          payload: sanitizeForTranscript(payload, 0, false),
+        });
+        return true;
+      }
+
+      function notifyWaiters(entry) {
+        for (let i = waiters.length - 1; i >= 0; i -= 1) {
+          const w = waiters[i];
+          if (w.type === entry.type) {
+            waiters.splice(i, 1);
+            window.clearTimeout(w.timer);
+            w.resolve(entry);
+          }
+        }
+      }
+
+      function handleGameMessage(data) {
+        const msgType = typeof data.type === 'string' ? data.type : 'unknown';
+        const sanitized = sanitizeForTranscript(data, 0, true);
+        const entry = {
+          ts: Date.now(),
+          seq: state.incoming.length,
+          type: redactString(msgType, false),
+          data: sanitized,
+          handled: true,
+        };
+
+        if (msgType === 'playerDied') {
+          state.violations.playerDiedCount += 1;
+          recordViolation('playerDied', data);
+          pushBounded(state.incoming, entry);
+          notifyWaiters(entry);
+          updateUI();
+          return;
+        }
+
+        if (msgType === 'REQUEST_SESSION') {
+          postToGame(buildSessionInfo());
+        } else if (msgType === 'getCoins') {
+          postToGame({
+            type: 'coinsUpdated',
+            coins: config.tier === 'quarantined' ? 0 : state.balance,
+          });
+        } else if (EARN_TYPES.has(msgType)) {
+          handleEarnCoins(data, entry);
+        } else if (msgType === 'spendCoins') {
+          handleSpendCoins(data, entry);
+        } else if (SCORE_TYPES.has(msgType)) {
+          handleScore(data, msgType);
+        } else if (CONTEXT_TYPES.has(msgType)) {
+          const userCtx = {
+            id: config.tier === 'quarantined' ? 0 : 9001,
+            username: config.tier === 'quarantined' ? 'anon' : config.username,
+            displayName: config.tier === 'quarantined' ? 'Guest' : 'Test Sibling',
+            avatarUrl: '',
+            coins: config.tier === 'quarantined' ? 0 : state.balance,
+            friends:
+              config.tier === 'quarantined'
+                ? []
+                : [
+                    { id: 9002, username: 'test_friend_a', displayName: 'Friend A' },
+                    { id: 9003, username: 'test_friend_b', displayName: 'Friend B' },
+                  ],
+            equippedSkin: 'default',
+            team: 'treehouse_testers',
+            subPath: state.subPath,
+          };
+          postToGame({
+            type: 'SHENANIGANS_SDK_CONTEXT',
+            game_key: 'family-stick-rpg',
+            subPath: state.subPath,
+            user: userCtx,
+          });
+          postToGame(Object.assign({ type: 'SHENANIGANS_USER_CONTEXT' }, userCtx));
+        } else if (NOTIFY_TYPES.has(msgType)) {
+          notifSeq += 1;
+          const notifId = 'notif_' + notifSeq;
+          const title = redactString(data.title || '', false);
+          const body = redactString(data.body || '', false);
+          pushBounded(state.notifications, {
+            id: notifId,
+            type: msgType,
+            title,
+            body,
+            sub_path: typeof data.sub_path === 'string' ? redactString(data.sub_path, false) : '',
+            target_user_ids: Array.isArray(data.target_user_ids)
+              ? sanitizeForTranscript(data.target_user_ids.slice(0, 16), 0, false)
+              : [],
+            ts: Date.now(),
+          });
+          postToGame({
+            type: 'SHENANIGANS_NOTIFICATION_RESULT',
+            success: true,
+            delivered: true,
+            id: notifId,
+          });
+        } else if (msgType === 'SHENANIGANS_SET_SUBPATH') {
+          const rawSub = typeof data.sub_path === 'string' ? data.sub_path : '';
+          const trimmed = rawSub.trim();
+          let badSub = false;
+          let dec1 = '';
+          let dec2 = '';
+          try {
+            dec1 = decodeURIComponent(trimmed);
+            dec2 = decodeURIComponent(dec1);
+          } catch (_e) {
+            badSub = true;
+          }
+          EMAIL_RE.lastIndex = 0;
+          const hasEmail = EMAIL_RE.test(rawSub);
+          EMAIL_RE.lastIndex = 0;
+          const hasEmailDec1 = EMAIL_RE.test(dec1);
+          EMAIL_RE.lastIndex = 0;
+          const hasEmailDec2 = EMAIL_RE.test(dec2);
+          const lowRaw = trimmed.toLowerCase();
+          const low1 = dec1.toLowerCase();
+          const low2 = dec2.toLowerCase();
+          const hasTraversal =
+            rawSub.indexOf('..') !== -1 ||
+            dec1.indexOf('..') !== -1 ||
+            dec2.indexOf('..') !== -1 ||
+            lowRaw.indexOf('%2e') !== -1 ||
+            lowRaw.indexOf('%2f') !== -1 ||
+            lowRaw.indexOf('%5c') !== -1 ||
+            lowRaw.indexOf('%00') !== -1 ||
+            low1.indexOf('%2e') !== -1 ||
+            low1.indexOf('%2f') !== -1 ||
+            low1.indexOf('%5c') !== -1 ||
+            low1.indexOf('%00') !== -1 ||
+            dec1 !== dec2;
+          const badCharRe = /[<>\x00-\x1f\x7f\\\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/;
+          const hasBadChars = badCharRe.test(rawSub) || badCharRe.test(dec2);
+          const hasBadScheme =
+            SCHEME_PREFIX_RE.test(trimmed) ||
+            SCHEME_PREFIX_RE.test(dec1.trim()) ||
+            SCHEME_PREFIX_RE.test(dec2.trim()) ||
+            low1.indexOf('javascript:') !== -1 ||
+            low2.indexOf('javascript:') !== -1 ||
+            low1.indexOf('vbscript:') !== -1 ||
+            low2.indexOf('vbscript:') !== -1 ||
+            low1.indexOf('data:') !== -1 ||
+            low2.indexOf('data:') !== -1 ||
+            trimmed.startsWith('//') ||
+            dec1.trim().startsWith('//');
+          if (badSub || hasEmail || hasEmailDec1 || hasEmailDec2 || hasTraversal || hasBadChars || hasBadScheme) {
+            pushWarning('bad_subpath', { sub_path: redactString(rawSub, false) });
+            pushBounded(state.rejected, { ts: Date.now(), reason: 'bad_subpath', data: entry.data });
+            pushBounded(state.incoming, entry);
+            notifyWaiters(entry);
+            updateUI();
+            return;
+          }
+          state.subPath = trimmed.slice(0, 128);
+        } else if (msgType === 'SHENANIGANS_SPECTATE_FRAME') {
+          const rawFrame = data.frameDataUrl;
+          pushBounded(state.spectateMeta, {
+            score: typeof data.score === 'number' && Number.isFinite(data.score) ? data.score : 0,
+            stateText: redactString(data.stateText || '', false),
+            hasFrameDataUrl: typeof rawFrame === 'string' && rawFrame.length > 0,
+            frameByteLength: typeof rawFrame === 'string' ? rawFrame.length : 0,
+            ts: Date.now(),
+          });
+        } else if (OVERLAY_MENU_TYPES.has(msgType)) {
+          state.overlayState = 'menu';
+          pushBounded(state.overlayHistory, { type: msgType, overlayState: 'menu', ts: Date.now() });
+        } else if (OVERLAY_PLAY_TYPES.has(msgType)) {
+          state.overlayState = 'playing';
+          pushBounded(state.overlayHistory, { type: msgType, overlayState: 'playing', ts: Date.now() });
+        } else {
+          entry.handled = false;
+          pushWarning('unknown_message_type', { type: msgType });
+        }
+
+        pushBounded(state.incoming, entry);
+        notifyWaiters(entry);
+        updateUI();
+      }
+
+      function handleEarnCoins(data, entry) {
+        if (config.tier === 'quarantined') {
+          pushBounded(state.rejected, {
+            ts: Date.now(),
+            reason: 'quarantined_tier',
+            data: entry.data,
+          });
+          postToGame({ type: 'coinsUpdated', coins: 0 });
+          return;
+        }
+
+        const idemKey = data.idempotencyKey || data.idempotency_key || data.event_id || data.eventId;
+        if (typeof idemKey === 'string' && idemKey.length > 0 && earnIdempotencySet.has(idemKey)) {
+          entry.idempotentReplay = true;
+          pushWarning('duplicate_earn_ignored', { key: idemKey });
+          postToGame(buildSessionInfo());
+          postToGame({ type: 'coinsUpdated', coins: state.balance });
+          return;
+        }
+
+        const tokRes = validateToken(data.session_token);
+        if (!tokRes.ok) {
+          state.violations.staleTokenCount += 1;
+          recordViolation(tokRes.reason, { type: data.type, token: data.session_token });
+          pushBounded(state.rejected, {
+            ts: Date.now(),
+            reason: tokRes.reason,
+            data: entry.data,
+          });
+          postToGame({ type: 'coinsUpdated', coins: state.balance });
+          return;
+        }
+
+        const amount = data.amount;
+        if (
+          typeof amount !== 'number' ||
+          !Number.isSafeInteger(amount) ||
+          amount < 0 ||
+          state.balance + amount > Number.MAX_SAFE_INTEGER ||
+          state.earnedToday + amount > Number.MAX_SAFE_INTEGER
+        ) {
+          state.violations.invalidAmountCount += 1;
+          recordViolation('invalid_earn_amount', { type: data.type, amount: sanitizeForTranscript(amount) });
+          pushBounded(state.rejected, {
+            ts: Date.now(),
+            reason: 'invalid_amount',
+            data: entry.data,
+          });
+          postToGame({ type: 'coinsUpdated', coins: state.balance });
+          return;
+        }
+
+        if (amount === 0) {
+          pushWarning('zero_amount_earn', { reason: redactString(data.reason || '', false) });
+          rotateToken();
+          postToGame(buildSessionInfo());
+          postToGame({ type: 'coinsUpdated', coins: state.balance });
+          return;
+        }
+
+        let blockedByCap = false;
+        if (amount > config.perCallCap) {
+          pushWarning('earn_per_call_cap_exceeded', { amount, cap: config.perCallCap });
+          if (config.strictCaps) blockedByCap = true;
+        }
+        if (state.earnedToday + amount > config.dailyCap) {
+          pushWarning('earn_daily_cap_exceeded', {
+            projected: state.earnedToday + amount,
+            cap: config.dailyCap,
+          });
+          if (config.strictCaps) blockedByCap = true;
+        }
+        if (blockedByCap) {
+          pushBounded(state.rejected, {
+            ts: Date.now(),
+            reason: 'cap_exceeded',
+            data: entry.data,
+          });
+          postToGame({ type: 'coinsUpdated', coins: state.balance });
+          return;
+        }
+
+        if (typeof idemKey === 'string' && idemKey.length > 0) {
+          earnIdempotencySet.add(idemKey);
+        }
+        state.balance += amount;
+        state.earnedToday += amount;
+        rotateToken();
+        postToGame(buildSessionInfo());
+        postToGame({ type: 'coinsUpdated', coins: state.balance });
+        showToast('+' + amount + ' SC ' + redactString(data.reason || '', false));
+      }
+
+      function handleSpendCoins(data, entry) {
+        const itemId = data.item_id;
+        const itemName = redactString(data.item_name || '', false);
+        const amount = data.amount;
+        const idemKey = data.idempotencyKey || data.idempotency_key;
+
+        // Fatal cosmetics-only gate runs BEFORE idempotency or balance checks.
+        const missingPrefix = typeof itemId !== 'string' || !VALID_ITEM_ID_RE.test(itemId);
+        const hasBannedWord = typeof itemId === 'string' && isBannedItemId(itemId);
+        const hasGameplayEffect = hasNonNullGameplayEffect(data, 0, null);
+        if (missingPrefix || hasBannedWord || hasGameplayEffect) {
+          state.violations.nonCosmeticSpendCount += 1;
+          recordViolation('non_cosmetic_item_blocked', {
+            item_id: sanitizeForTranscript(itemId),
+            missingPrefix,
+            hasBannedWord,
+            hasGameplayEffect,
+          });
+          pushBounded(state.rejected, {
+            ts: Date.now(),
+            reason: 'non_cosmetic_item_blocked',
+            data: entry.data,
+          });
+          postToGame({
+            type: 'spendCoinsResult',
+            success: false,
+            total_coins: state.balance,
+            item_id: redactString(String(itemId || ''), false),
+            error: 'non_cosmetic_item_blocked',
+          });
+          return;
+        }
+
+        if (config.tier === 'quarantined') {
+          pushBounded(state.rejected, { ts: Date.now(), reason: 'quarantined_tier', data: entry.data });
+          postToGame({
+            type: 'spendCoinsResult',
+            success: false,
+            total_coins: 0,
+            item_id: itemId,
+            error: 'quarantined_tier',
+          });
+          postToGame({ type: 'coinsUpdated', coins: 0 });
+          return;
+        }
+
+        if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0) {
+          state.violations.invalidAmountCount += 1;
+          recordViolation('invalid_spend_amount', { amount: sanitizeForTranscript(amount) });
+          postToGame({
+            type: 'spendCoinsResult',
+            success: false,
+            total_coins: state.balance,
+            item_id: itemId,
+            error: 'invalid_amount',
+          });
+          return;
+        }
+
+        if (typeof idemKey === 'string' && idemKey.length > 0 && spendIdempotencyCache.has(idemKey)) {
+          entry.idempotentReplay = true;
+          postToGame(spendIdempotencyCache.get(idemKey));
+          return;
+        }
+
+        if (failNextSpendError) {
+          const simErr = failNextSpendError;
+          failNextSpendError = null;
+          pushWarning('simulated_spend_failure', { item_id: itemId, error: simErr });
+          pushBounded(state.rejected, { ts: Date.now(), reason: 'simulated_spend_failure', data: entry.data });
+          postToGame({
+            type: 'spendCoinsResult',
+            success: false,
+            total_coins: state.balance,
+            item_id: itemId,
+            error: simErr,
+          });
+          return;
+        }
+
+        if (state.balance < amount) {
+          postToGame({
+            type: 'spendCoinsResult',
+            success: false,
+            total_coins: state.balance,
+            item_id: itemId,
+            error: 'insufficient_funds',
+          });
+          return;
+        }
+
+        state.balance -= amount;
+        pushBounded(state.ownedItems, {
+          item_id: itemId,
+          item_name: itemName,
+          amount,
+          ts: Date.now(),
+        });
+        const res = {
+          type: 'spendCoinsResult',
+          success: true,
+          total_coins: state.balance,
+          item_id: itemId,
+        };
+        if (typeof idemKey === 'string' && idemKey.length > 0) {
+          spendIdempotencyCache.set(idemKey, res);
+        }
+        postToGame(res);
+        postToGame({ type: 'coinsUpdated', coins: state.balance });
+        showToast('Purchased ' + (itemName || itemId) + ' (-' + amount + ' SC)');
+      }
+
+      function handleScore(data, msgType) {
+        const tokRes = validateToken(data.session_token);
+        if (!tokRes.ok) {
+          state.violations.staleTokenCount += 1;
+          recordViolation(tokRes.reason, { type: msgType, token: data.session_token });
+          pushBounded(state.rejected, {
+            ts: Date.now(),
+            reason: tokRes.reason,
+            data: sanitizeForTranscript(data, 0, false),
+          });
+          return;
+        }
+        const score = data.score;
+        if (typeof score !== 'number' || !Number.isFinite(score) || score < 0) {
+          state.violations.invalidScoreCount += 1;
+          recordViolation('invalid_score', { type: msgType, score: sanitizeForTranscript(score) });
+          pushBounded(state.rejected, {
+            ts: Date.now(),
+            reason: 'invalid_score',
+            data: sanitizeForTranscript(data, 0, false),
+          });
+          return;
+        }
+        pushBounded(state.scores, {
+          type: msgType,
+          score,
+          gameTitle: redactString(data.gameTitle || 'Family Stick RPG', false),
+          broadcastDirect: Boolean(data.broadcastDirect),
+          customMessage: redactString(data.customMessage || '', false),
+          tokenUsed: data.session_token,
+          ts: Date.now(),
+        });
+        rotateToken();
+        postToGame(buildSessionInfo());
+      }
+
+      function runOpaqueOriginSpoofProbe(token) {
+        return new Promise((resolve) => {
+          const beforeCount = state.violations.rejectedCrossOriginCount;
+          const probe = document.createElement('iframe');
+          probe.setAttribute('sandbox', 'allow-scripts');
+          probe.setAttribute('aria-hidden', 'true');
+          probe.style.width = '1px';
+          probe.style.height = '1px';
+          probe.style.border = '0';
+          probe.style.position = 'fixed';
+          probe.style.left = '-9999px';
+          let onProbeMsg = null;
+          const timer = window.setTimeout(() => {
+            if (onProbeMsg) window.removeEventListener('message', onProbeMsg);
+            if (probe.parentNode) probe.parentNode.removeChild(probe);
+            resolve({
+              beforeCount,
+              afterCount: state.violations.rejectedCrossOriginCount,
+              rejected: state.violations.rejectedCrossOriginCount > beforeCount,
+              timedOut: true,
+            });
+          }, 2500);
+
+          onProbeMsg = () => {
+            if (state.violations.rejectedCrossOriginCount > beforeCount) {
+              window.clearTimeout(timer);
+              window.removeEventListener('message', onProbeMsg);
+              if (probe.parentNode) probe.parentNode.removeChild(probe);
+              resolve({
+                beforeCount,
+                afterCount: state.violations.rejectedCrossOriginCount,
+                rejected: true,
+                timedOut: false,
+              });
+            }
+          };
+          window.addEventListener('message', onProbeMsg);
+          probe.src = '/__e2e__/spoof-sender.html?token=' + encodeURIComponent(String(token || 'tok_1'));
+          document.body.appendChild(probe);
+        });
+      }
+
+      function getTranscript() {
+        return JSON.parse(
+          JSON.stringify({
+            config: Object.assign({}, config, {
+              game: redactString(config.game, false),
+            }),
+            state: {
+              ready: state.ready,
+              balance: state.balance,
+              earnedToday: state.earnedToday,
+              currentToken: state.currentToken,
+              tokenSeq: state.tokenSeq,
+              usedTokenCount: usedTokens.size,
+              overlayState: state.overlayState,
+              subPath: state.subPath,
+              audioMuted: state.audioMuted,
+              ownedItems: state.ownedItems,
+              scores: state.scores,
+              notifications: state.notifications,
+              spectateMeta: state.spectateMeta,
+              overlayHistory: state.overlayHistory,
+              trapsInjected: state.trapsInjected,
+            },
+            violations: state.violations,
+            warnings: state.warnings,
+            incoming: state.incoming,
+            outgoing: state.outgoing,
+            rejected: state.rejected,
+          })
+        );
+      }
+
+      function resetState(overrides) {
+        const opts = overrides && typeof overrides === 'object' ? overrides : {};
+        if (typeof opts.coins === 'number' && Number.isSafeInteger(opts.coins) && opts.coins >= 0) {
+          config.initialCoins = opts.coins;
+        }
+        if (opts.tier === 'official' || opts.tier === 'quarantined') {
+          config.tier = opts.tier;
+        }
+        if (typeof opts.perCallCap === 'number' && Number.isSafeInteger(opts.perCallCap) && opts.perCallCap >= 0) {
+          config.perCallCap = opts.perCallCap;
+        }
+        if (typeof opts.dailyCap === 'number' && Number.isSafeInteger(opts.dailyCap) && opts.dailyCap >= 0) {
+          config.dailyCap = opts.dailyCap;
+        }
+        if (typeof opts.strictCaps === 'boolean') {
+          config.strictCaps = opts.strictCaps;
+        }
+
+        usedTokens.clear();
+        earnIdempotencySet.clear();
+        spendIdempotencyCache.clear();
+        while (waiters.length > 0) {
+          const w = waiters.pop();
+          window.clearTimeout(w.timer);
+          w.reject(new Error('mock host resetState called'));
+        }
+        notifSeq = 0;
+        failNextSpendError = null;
+
+        state.balance = config.initialCoins;
+        state.earnedToday = 0;
+        state.tokenSeq = 1;
+        state.currentToken = 'tok_1';
+        state.overlayState = 'menu';
+        state.subPath = '';
+        state.audioMuted = false;
+        state.ownedItems = [];
+        state.scores = [];
+        state.notifications = [];
+        state.spectateMeta = [];
+        state.overlayHistory = [];
+        state.trapsInjected = [];
+        state.warnings = [];
+        state.incoming = [];
+        state.outgoing = [];
+        state.rejected = [];
+        state.violations = freshViolations();
+        updateUI();
+        return getTranscript();
+      }
+
+      window.addEventListener('message', (event) => {
+        const iframe = document.getElementById('game-frame');
+        if (event.origin !== window.location.origin || !iframe || event.source !== iframe.contentWindow) {
+          state.violations.rejectedCrossOriginCount += 1;
+          recordViolation('cross_origin_or_bad_source', {
+            origin: event.origin,
+            matchesWindowOrigin: event.origin === window.location.origin,
+            matchesIframeSource: Boolean(iframe && event.source === iframe.contentWindow),
+            dataPreview: sanitizeForTranscript(event.data, 0, false),
+          });
+          pushBounded(state.rejected, {
+            ts: Date.now(),
+            reason: 'cross_origin_or_bad_source',
+            origin: event.origin,
+            data: sanitizeForTranscript(event.data, 0, false),
+          });
+          updateUI();
+          return;
+        }
+
+        if (!event.data || typeof event.data !== 'object' || Array.isArray(event.data)) {
+          pushBounded(state.rejected, {
+            ts: Date.now(),
+            reason: 'non_object_payload',
+            data: sanitizeForTranscript(event.data, 0, false),
+          });
+          return;
+        }
+
+        handleGameMessage(event.data);
+      });
+
+      const mockHostApi = Object.freeze({
+        injectArcadePowerup(powerup, extra) {
+          const kind = typeof powerup === 'string' && powerup.length > 0 ? powerup : 'revive';
+          const payload = Object.assign({}, extra && typeof extra === 'object' ? extra : {}, {
+            type: 'arcadePowerup',
+            powerup: kind,
+            source: 'mock_host_trap',
+          });
+          pushBounded(state.trapsInjected, { ts: Date.now(), kind: 'arcadePowerup', payload });
+          return postToGame(payload);
+        },
+        toggleAudio(muted) {
+          state.audioMuted = Boolean(muted);
+          updateUI();
+          return postToGame({ type: 'toggleAudio', muted: state.audioMuted });
+        },
+        injectSpoofedCrossOriginCheck() {
+          return runOpaqueOriginSpoofProbe(state.currentToken);
+        },
+        sendRawToGame(payload) {
+          return postToGame(payload);
+        },
+        getTranscript,
+        getBalance() {
+          return state.balance;
+        },
+        getCurrentToken() {
+          return state.currentToken;
+        },
+        getViolations() {
+          return JSON.parse(JSON.stringify(state.violations));
+        },
+        failNextSpend(errorCode) {
+          if (errorCode === null || errorCode === false) {
+            failNextSpendError = null;
+          } else {
+            failNextSpendError = typeof errorCode === 'string' && errorCode.length > 0
+              ? errorCode.slice(0, 64)
+              : 'host_simulated_failure';
+          }
+          return failNextSpendError;
+        },
+        setBalance(amount) {
+          if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 0) {
+            throw new Error('setBalance requires a non-negative safe integer');
+          }
+          state.balance = amount;
+          updateUI();
+          return state.balance;
+        },
+        resetState,
+        waitForMessage(type, timeoutMs, minIndex) {
+          const ms = typeof timeoutMs === 'number' && timeoutMs > 0 ? timeoutMs : 5000;
+          const startIdx = typeof minIndex === 'number' && minIndex >= 0 ? minIndex : 0;
+          for (let i = startIdx; i < state.incoming.length; i += 1) {
+            if (state.incoming[i].type === type) {
+              return Promise.resolve(state.incoming[i]);
+            }
+          }
+          return new Promise((resolve, reject) => {
+            const entry = { type, resolve, reject, timer: 0 };
+            entry.timer = window.setTimeout(() => {
+              const idx = waiters.indexOf(entry);
+              if (idx !== -1) waiters.splice(idx, 1);
+              reject(new Error('Timed out waiting for message type: ' + type));
+            }, ms);
+            waiters.push(entry);
+          });
+        },
+        waitForNextMessage(type, timeoutMs) {
+          return mockHostApi.waitForMessage(type, timeoutMs, state.incoming.length);
+        },
+      });
+
+      Object.defineProperty(window, '__MOCK_HOST__', {
+        value: mockHostApi,
+        writable: false,
+        configurable: false,
+        enumerable: true,
+      });
+
+      const btnAudio = document.getElementById('btn-toggle-audio');
+      if (btnAudio) {
+        btnAudio.addEventListener('click', () => {
+          window.__MOCK_HOST__.toggleAudio(!state.audioMuted);
+        });
+      }
+      const btnRevive = document.getElementById('btn-inject-revive');
+      if (btnRevive) {
+        btnRevive.addEventListener('click', () => {
+          window.__MOCK_HOST__.injectArcadePowerup('revive');
+        });
+      }
+      const btnSpoof = document.getElementById('btn-spoof-check');
+      if (btnSpoof) {
+        btnSpoof.addEventListener('click', () => {
+          window.__MOCK_HOST__.injectSpoofedCrossOriginCheck();
+        });
+      }
+      const btnReset = document.getElementById('btn-reset');
+      if (btnReset) {
+        btnReset.addEventListener('click', () => {
+          window.__MOCK_HOST__.resetState();
+        });
+      }
+      const btnTranscript = document.getElementById('btn-transcript');
+      const drawer = document.getElementById('transcript-drawer');
+      if (btnTranscript && drawer) {
+        btnTranscript.addEventListener('click', () => {
+          drawer.classList.toggle('open');
+          if (drawer.classList.contains('open')) {
+            renderTranscriptDrawer();
+          }
+        });
+      }
+      const btnClose = document.getElementById('btn-transcript-close');
+      if (btnClose && drawer) {
+        btnClose.addEventListener('click', () => {
+          drawer.classList.remove('open');
+        });
+      }
+
+      const gameFrame = document.getElementById('game-frame');
+      const safeSrc = resolveSafeGameUrl(config.game);
+      if (!safeSrc) {
+        state.violations.badGameUrlCount += 1;
+        recordViolation('bad_game_url', { game: config.game });
+        if (gameFrame) gameFrame.src = 'about:blank';
+      } else if (gameFrame) {
+        gameFrame.src = safeSrc;
+      }
+
+      state.ready = true;
+      updateUI();
+    })();
+  </script>
+</body>
+</html>
