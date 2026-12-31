@@ -5,8 +5,8 @@
   "params": {
     "name": "send_dm_message",
     "arguments": {
-      "recipient": "tigerdogpoop",
-      "message": "Hey @tigerdogpoop! Family Stick RPG — Treehouse Legends is ready for Shenanigans Arcade! Play as Asher or Elliot across 4 districts, 5 story acts, and 12 minigames (Basketball v2, Dog Chase v2, BurgerPallooza Tour, Bambu 3D Print Lab, Ellicode Circuits, Sibling Supreme Court, 911 Fire Rescue, and a secret Retro Arcade Raycaster), plus Evil Hamburger Part 1 & Part 2 boss fights. Includes 48 strictly cosmetics-only Shani Coins items (gameplayEffect: null, zero revives or gameplay boosts). Deep link: #/arcade/family-stick-rpg — Preview: https://figel450.github.io/FamilyStickRPG/"
+      "recipient_id": 1,
+      "content": "Hey @tigerdogpoop! Family Stick RPG: Treehouse Legends (v2.0) is live right now at https://figel450.github.io/FamilyStickRPG/ and the drop-in Shenanigans Arcade bundle (shenanigans-integration/ + dist/) is pushed to https://github.com/figel450/FamilyStickRPG so it can be added to backend/public/games/family-stick-rpg/ (#/arcade/family-stick-rpg). Play as Asher or Elliot across 4 districts, 5 story acts, 12 minigames (Basketball v2, Dog Chase v2, BurgerPallooza Tour, Bambu 3D Print Lab, Ellicode Circuits, Sibling Supreme Court, 911 Fire Rescue, and a secret Retro Arcade Raycaster), plus Evil Hamburger Part 1 & Part 2 boss fights. Includes 48 strictly cosmetics-only Shani Coins items (gameplayEffect: null, zero revives or gameplay boosts)."
     }
   }
 }
